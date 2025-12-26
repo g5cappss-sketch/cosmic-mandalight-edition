@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Mandalight</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00ffff;
+            --accent: #d608ff;
+            --gold: #ffd700;
+            --danger: #ff4444;
+            --bg: #020205;
+        }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; 
+            background: var(--bg); 
+            font-family: 'Quicksand', sans-serif;
+            user-select: none; 
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* --- LAYERS --- */
+        #login-layer, #ui-layer, #shop-layer, #game-over-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 20;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(2, 2, 5, 0.9);
+            backdrop-filter: blur(15px);
+            transition: opacity 0.4s ease;
+        }
+
+        #ui-layer, #game-over-layer, #shop-layer, #hud { display: none; }
+        
+        /* LOGIN SCREEN */
+        #login-layer { display: flex; z-index: 30; }
+        .input-name {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid var(--primary);
+            color: white; padding: 15px; font-size: 18px;
+            border-radius: 10px; width: 80%; max-width: 300px;
+            text-align: center; margin-bottom: 20px;
+            font-family: 'Quicksand', sans-serif; outline: none;
+        }
+        .input-name::placeholder { color: rgba(255,255,255,0.3); }
+
+        .panel-card {
+            background: rgba(20, 20, 30, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 30px; border-radius: 24px;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(0,0,0,0.9);
+            position: relative; overflow: hidden;
+            max-width: 500px; width: 85%;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+        h1 {
+            font-size: clamp(24px, 6vw, 40px); margin: 0 0 5px 0;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(0, 255, 255, 0.4);
+        }
+
+        .sub-title { color: #888; font-size: 11px; letter-spacing: 3px; margin-bottom: 25px; text-transform: uppercase; }
+
+        .stats-box {
+            display: flex; justify-content: space-around; width: 100%;
+            margin-bottom: 20px; background: rgba(255,255,255,0.05);
+            padding: 10px; border-radius: 15px;
+        }
+        .stat-item { display: flex; flex-direction: column; }
+        .stat-label { font-size: 10px; color: #aaa; text-transform: uppercase; }
+        .stat-number { font-size: 16px; font-weight: bold; color: white; }
+
+        .btn {
+            background: rgba(255,255,255,0.05); 
+            border: 1px solid rgba(255,255,255,0.15);
+            color: white; padding: 16px 0; width: 100%;
+            font-size: 15px; border-radius: 12px; cursor: pointer;
+            transition: all 0.25s; text-transform: uppercase; letter-spacing: 1.5px; font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn-start { background: var(--primary); color: #000; border: none; box-shadow: 0 0 15px var(--primary); }
+        .btn-chill { border-color: rgba(0,255,255,0.3); color: var(--primary); }
+        .btn-rush { border-color: rgba(255, 68, 68, 0.3); color: var(--danger); }
+        .btn-shop { 
+            background: linear-gradient(90deg, rgba(214, 8, 255, 0.1), rgba(0, 255, 255, 0.1));
+            border: 1px solid var(--accent); color: var(--accent); width: auto; padding: 10px 40px; border-radius: 50px;
+        }
+
+        /* SHOP */
+        .shop-scroll { max-height: 50vh; overflow-y: auto; width: 100%; padding-right: 5px; }
+        .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; width: 100%; }
+        .shop-item {
+            background: rgba(0,0,0,0.3); padding: 15px; border-radius: 12px;
+            cursor: pointer; border: 1px solid rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .shop-item.owned { opacity: 0.6; border-color: #00ff00; background: rgba(0, 255, 0, 0.05); pointer-events: none;}
+        .shop-item.cant-afford { opacity: 0.4; filter: grayscale(1); }
+        .shop-price { color: var(--gold); font-size: 12px; font-weight: bold; background: rgba(255, 215, 0, 0.1); padding: 2px 8px; border-radius: 10px;}
+        .item-icon { font-size: 24px; margin-bottom: 5px; }
+
+        /* HUD */
+        .top-hud {
+            position: absolute; top: max(20px, env(safe-area-inset-top)); left: 0; width: 100%;
+            display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; align-items: center;
+        }
+        .hud-left { display: flex; flex-direction: column; gap: 5px; }
+        .level-badge { color: var(--primary); font-weight: bold; font-size: 18px; text-shadow: 0 0 10px var(--primary); }
+        .xp-wrapper { width: 120px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 10px; overflow: hidden; }
+        .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.3s ease-out; }
+        
+        .center-hud { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; }
+        .timer-display { font-size: 32px; font-weight: 700; color: white; text-shadow: 0 0 15px var(--danger); display: none; }
+        .score-display { font-size: 24px; font-weight: 700; color: var(--gold); text-shadow: 0 0 10px rgba(255,215,0,0.5); display: none; }
+        
+        /* BOSS WARNING */
+        #boss-warning {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: var(--danger); font-size: 40px; font-weight: bold;
+            text-shadow: 0 0 20px var(--danger);
+            display: none; z-index: 15;
+            animation: warningPulse 0.5s infinite;
+        }
+        @keyframes warningPulse { 0% { opacity: 0; scale: 1; } 50% { opacity: 1; scale: 1.2; } 100% { opacity: 0; scale: 1; } }
+
+        .hud-right { display: flex; align-items: center; gap: 15px; }
+        .currency-display { color: var(--gold); font-weight: bold; font-size: 16px; background: rgba(0,0,0,0.5); padding: 5px 12px; border-radius: 20px; border: 1px solid rgba(255, 215, 0, 0.3); display: flex; align-items: center; gap: 5px; }
+        .btn-home { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 18px; }
+
+        .stat-row { display: flex; justify-content: space-between; width: 100%; margin: 8px 0; color: #ccc; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px; font-size: 14px;}
+        .stat-val { color: var(--primary); font-weight: bold; }
+        /* SHOP UI MỚI */
+        .shop-scroll {
+            max-height: 60vh; /* Tăng chiều cao danh sách một chút */
+            overflow-y: auto; 
+            width: 100%; 
+            padding-right: 5px;
+        }
+        
+        /* Chuyển sang 1 cột để hiển thị mô tả rõ ràng hơn trên Mobile */
+        .shop-grid { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 12px; 
+            margin-bottom: 20px; 
+            width: 100%; 
+        }
+
+        .shop-item {
+            background: rgba(255, 255, 255, 0.05); 
+            padding: 15px; 
+            border-radius: 15px;
+            cursor: pointer; 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            transition: all 0.2s;
+            display: flex; 
+            align-items: center; /* Căn giữa theo chiều dọc */
+            justify-content: space-between;
+            text-align: left;
+        }
+
+        .shop-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--primary);
+            transform: translateX(5px);
+        }
+
+        .shop-item.owned { 
+            opacity: 0.5; 
+            border-color: #00ff00; 
+            background: rgba(0, 255, 0, 0.05); 
+            pointer-events: none;
+        }
+        
+        .shop-item.cant-afford { 
+            opacity: 0.6; 
+            filter: grayscale(0.8); 
+        }
+
+        /* Icon bên trái */
+        .item-icon { 
+            font-size: 30px; 
+            margin-right: 15px; 
+            min-width: 40px;
+            text-align: center;
+        }
+
+        /* Phần nội dung ở giữa */
+        .item-content {
+            flex-grow: 1;
+            padding-right: 10px;
+        }
+
+        .item-name { 
+            font-size: 15px; 
+            color: var(--primary); 
+            margin-bottom: 4px; 
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .item-desc { 
+            font-size: 11px; 
+            color: #ccc; 
+            line-height: 1.3; 
+        }
+
+        /* Giá tiền bên phải */
+        .shop-price { 
+            color: var(--gold); 
+            font-size: 13px; 
+            font-weight: bold; 
+            background: rgba(255, 215, 0, 0.15); 
+            padding: 6px 12px; 
+            border-radius: 20px;
+            white-space: nowrap; /* Không xuống dòng giá tiền */
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-layer">
+        <div class="panel-card">
+            <h1>COSMIC MANDALIGHT</h1>
+            <div class="sub-title">Edition</div>
+            <p style="color: #ccc; font-size: 14px; margin-bottom: 15px;">Enter your name</p>
+            <input type="text" id="player-name" class="input-name" placeholder="YOUR NAME" maxlength="10">
+            <button class="btn btn-start" onclick="LoginSystem.login()">START GAME</button>
+        </div>
+    </div>
+
+    <div id="ui-layer">
+        <div class="panel-card">
+            <h1 id="welcome-msg">WELCOME</h1>
+            <div class="sub-title">Select Mode</div>
+            
+            <div class="stats-box">
+                <div class="stat-item">
+                    <span class="stat-label">Stardust</span>
+                    <span class="stat-number" style="color: var(--gold);">✨ <span id="lobby-currency">0</span></span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Chill Level</span>
+                    <span class="stat-number" style="color: var(--primary);" id="lobby-chill-lvl">1</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Rush Best</span>
+                    <span class="stat-number" style="color: var(--danger);" id="lobby-rush-best">0</span>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; align-items: center;">
+                <button class="btn btn-chill" onclick="Game.start('chill')">
+                    Chill Relax
+                    <div style="font-size: 10px; opacity: 0.7; font-weight: normal;">Save Level • Chill Endless</div>
+                </button>
+                <button class="btn btn-rush" onclick="Game.start('rush')">
+                    Time Rush
+                    <div style="font-size: 10px; opacity: 0.7; font-weight: normal;">Boss Battle • Run Score</div>
+                </button>
+            </div>
+            
+            <button class="btn btn-shop" style="margin-top: 15px;" onclick="UI.toggleShop(true)">Star Shop</button>
+            <div style="margin-top: 10px; font-size: 10px; color: #666; cursor: pointer;" onclick="location.reload()">[ Change User ]</div>
+        </div>
+    </div>
+
+    <div id="shop-layer">
+        <div class="panel-card">
+            <h2 style="color: var(--accent); margin-top: 0;">KHO VŨ KHÍ</h2>
+            <div class="currency-display" style="justify-content: center; margin-bottom: 15px; background: transparent; border: none;">
+                <span id="shop-currency">0</span> ✨
+            </div>
+            
+            <div class="shop-scroll">
+                <div class="shop-grid">
+                    <div class="shop-item" onclick="Shop.buy('brush')">
+                        <div class="item-icon">🖌️</div>
+                        <div class="item-content">
+                            <div class="item-name">Cọ Vẽ Khổng Lồ</div>
+                            <div class="item-desc">Tăng gấp đôi kích thước hạt vẽ. Tạo hiệu ứng dày và hoành tráng hơn.</div>
+                        </div>
+                        <div class="shop-price" id="price-brush">100</div>
+                    </div>
+
+                    <div class="shop-item" onclick="Shop.buy('prism')">
+                        <div class="item-icon">🌈</div>
+                        <div class="item-content">
+                            <div class="item-name">Bụi Lăng Kính</div>
+                            <div class="item-desc">Hạt năng lượng tự động đổi màu lấp lánh theo thời gian thực.</div>
+                        </div>
+                        <div class="shop-price" id="price-prism">250</div>
+                    </div>
+
+                    <div class="shop-item" onclick="Shop.buy('echo')">
+                        <div class="item-icon">🌌</div>
+                        <div class="item-content">
+                            <div class="item-name">Hiệu Ứng Vang Vọng</div>
+                            <div class="item-desc">Tạo vệt đuôi dài nghệ thuật phía sau mỗi hạt, lưu giữ nét vẽ lâu hơn.</div>
+                        </div>
+                        <div class="shop-price" id="price-echo">500</div>
+                    </div>
+
+                    <div class="shop-item" onclick="Shop.buy('time')">
+                        <div class="item-icon">⏳</div>
+                        <div class="item-content">
+                            <div class="item-name">Bảo Hiểm Thời Gian</div>
+                            <div class="item-desc">Cộng thêm <b>+10 giây</b> khi bắt đầu chế độ Time Rush. Dễ dàng đua Top!</div>
+                        </div>
+                        <div class="shop-price" id="price-time">1000</div>
+                    </div>
+
+                    <div class="shop-item" onclick="Shop.buy('shield')">
+                        <div class="item-icon">🛡️</div>
+                        <div class="item-content">
+                            <div class="item-name">Khiên Hư Không</div>
+                            <div class="item-desc">Tự động chặn <b>1 lần</b> va chạm với Hố Đen hoặc Boss Titan.</div>
+                        </div>
+                        <div class="shop-price" id="price-shield">1500</div>
+                    </div>
+                </div>
+            </div>
+            <button class="btn" style="margin-top: 10px; padding: 12px;" onclick="UI.toggleShop(false)">Quay Lại</button>
+        </div>
+    </div>
+
+    <div id="game-over-layer">
+        <div class="panel-card">
+            <h1 style="color: var(--danger);" id="go-title">TIME'S UP</h1>
+            <div style="margin-bottom: 25px; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 10px;">
+                <div class="stat-row"><span>Score</span><span class="stat-val" style="color: var(--gold);" id="end-score">0</span></div>
+                <div class="stat-row"><span>High Score</span><span class="stat-val" id="end-best">0</span></div>
+            </div>
+            <button class="btn" onclick="Game.returnToLobby()">Return to Lobby</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div class="top-hud">
+            <div class="hud-left">
+                <div class="level-badge">LV <span id="lvl-val">1</span></div>
+                <div class="xp-wrapper"><div class="xp-fill" id="xp-bar"></div></div>
+            </div>
+            <div class="center-hud">
+                <div class="timer-display" id="timer">60</div>
+                <div class="score-display" id="rush-score-display">0</div>
+            </div>
+            <div class="hud-right">
+                <div class="currency-display"><span>✨</span> <span id="currency-val">0</span></div>
+                <button class="btn-home" onclick="Game.quitGame()">🏠</button>
+            </div>
+        </div>
+        <div id="boss-warning">⚠️ TITAN APPROACHING ⚠️</div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+<script>
+/**
+ * COSMIC MANDALIGHT v5.0
+ * Features: User Profiles, Boss Battle, Optimization, Piano Audio
+ */
+
+const Config = {
+    baseDrag: 0.94,
+    symmetryLevels: [1, 2, 4, 6, 8, 12, 16],
+    maxParticles: window.innerWidth < 600 ? 180 : 500
+};
+
+// --- USER PROFILE SYSTEM ---
+const LoginSystem = {
+    username: 'Guest',
+    login() {
+        const input = document.getElementById('player-name').value.trim();
+        if (input.length > 0) {
+            this.username = input;
+            document.getElementById('login-layer').style.display = 'none';
+            document.getElementById('ui-layer').style.display = 'flex';
+            document.getElementById('welcome-msg').innerText = "HI, " + this.username.toUpperCase();
+            Player.load();
+            // Start bgm context preparation
+            AudioEngine.init();
+        } else {
+            alert("Please enter a name!");
+        }
+    }
+};
+
+const Player = {
+    currency: 0,
+    chillLevel: 1, chillXp: 0, chillXpNext: 10,
+    bestRushScore: 0,
+    upgrades: { brush: false, prism: false, echo: false, time: false, shield: false },
+
+    load() {
+        const key = `cosmic_v5_${LoginSystem.username}`;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+            const data = JSON.parse(saved);
+            this.currency = data.currency || 0;
+            this.chillLevel = data.chillLevel || 1;
+            this.chillXp = data.chillXp || 0;
+            this.chillXpNext = data.chillXpNext || 10;
+            this.bestRushScore = data.bestRushScore || 0;
+            this.upgrades = {...this.upgrades, ...data.upgrades};
+        }
+        UI.updateLobby();
+    },
+    save() {
+        const key = `cosmic_v5_${LoginSystem.username}`;
+        localStorage.setItem(key, JSON.stringify({
+            currency: this.currency,
+            chillLevel: this.chillLevel,
+            chillXp: this.chillXp,
+            chillXpNext: this.chillXpNext,
+            bestRushScore: this.bestRushScore,
+            upgrades: this.upgrades
+        }));
+    }
+};
+
+const Prices = { brush: 100, prism: 250, echo: 500, time: 1000, shield: 1500 };
+
+// --- ENTITIES ---
+class Boss {
+    constructor() {
+        this.active = false;
+        this.x = -200; this.y = -200;
+        this.size = 60;
+        this.angle = 0;
+        this.warningTime = 0;
+    }
+    activate(w, h) {
+        if(this.active) return;
+        this.active = true;
+        this.warningTime = 120; // 2 seconds warning (60fps)
+        document.getElementById('boss-warning').style.display = 'block';
+        AudioEngine.trigger('bossSpawn');
+        // Spawn far away
+        this.x = Math.random() > 0.5 ? -100 : w + 100;
+        this.y = Math.random() * h;
+    }
+    update(targetX, targetY) {
+        if(!this.active) return;
+        
+        if(this.warningTime > 0) {
+            this.warningTime--;
+            if(this.warningTime <= 0) document.getElementById('boss-warning').style.display = 'none';
+            return;
+        }
+
+        // Move towards player slowly
+        const dx = targetX - this.x;
+        const dy = targetY - this.y;
+        this.x += dx * 0.008; // Slow pursuit
+        this.y += dy * 0.008;
+        this.angle += 0.05;
+    }
+    draw(ctx) {
+        if(!this.active || this.warningTime > 0) return;
+        
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        
+        // Glow
+        ctx.shadowBlur = 30; ctx.shadowColor = "#ff0000";
+        
+        // Hexagon Body
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            ctx.lineTo(this.size * Math.cos(i * Math.PI / 3), this.size * Math.sin(i * Math.PI / 3));
+        }
+        ctx.fillStyle = "rgba(20, 0, 0, 0.9)";
+        ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = "#ff4444";
+        ctx.stroke();
+
+        // Inner Core
+        ctx.beginPath();
+        ctx.arc(0, 0, this.size/2, 0, Math.PI*2);
+        ctx.fillStyle = "#ff0000";
+        ctx.fill();
+        
+        ctx.restore();
+    }
+}
+
+// --- STATE ---
+const State = {
+    playing: false, mode: 'chill', timeLeft: 60,
+    mouseX: 0, mouseY: 0, globalHue: 200,
+    particles: [], blackHoles: [], boss: new Boss(),
+    target: null, isHyper: false,
+    level: 1, xp: 0, xpNext: 10, rushScore: 0,
+    lastScore: 0, scoreOpacity: 0, scoreScale: 1
+};
+
+// --- AUDIO ---
+const AudioEngine = {
+    ctx: null, masterGain: null,
+    init() {
+        if (this.ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.4;
+        this.masterGain.connect(this.ctx.destination);
+    },
+    playNote(freq, type, dur, vol) {
+        if(!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.masterGain);
+        osc.start(t); osc.stop(t + dur);
+    },
+    trigger(event) {
+        if(!this.ctx) return;
+        const scale = [261.6, 293.6, 329.6, 392.0, 440.0, 523.2, 587.3]; // Pentatonic C
+        if (event === 'collect') {
+            const note = scale[Math.floor(Math.random() * scale.length)];
+            this.playNote(note * (1 + State.level * 0.1), 'sine', 1.5, 0.3);
+        } else if (event === 'damage') {
+            this.playNote(100, 'sawtooth', 0.5, 0.5);
+        } else if (event === 'bossSpawn') {
+            // Warning Siren
+            this.playNote(50, 'sawtooth', 2.0, 0.8);
+            setTimeout(()=>this.playNote(50, 'sawtooth', 2.0, 0.8), 500);
+        }
+    }
+};
+
+// --- GAME CORE ---
+class Particle {
+    constructor() { this.active = false; }
+    spawn(x, y, hue, speed) {
+        this.x = this.lx = x; this.y = this.ly = y;
+        const a = Math.random() * Math.PI * 2;
+        this.vx = Math.cos(a) * speed; this.vy = Math.sin(a) * speed;
+        this.life = 1.0; this.decay = Math.random() * 0.02 + 0.01;
+        this.hue = hue;
+        this.size = (Math.random() * 2 + 1) * (Player.upgrades.brush ? 2.5 : 1);
+        this.prism = Player.upgrades.prism; this.echo = Player.upgrades.echo;
+        this.active = true;
+    }
+    update() {
+        if(!this.active) return;
+        this.lx = this.x; this.ly = this.y;
+        this.x += this.vx; this.y += this.vy;
+        this.vx *= 0.94; this.vy *= 0.94;
+        if(this.echo && Math.random() < 0.3) { this.x += (Math.random()-0.5); this.y += (Math.random()-0.5); }
+        this.life -= this.decay; if(this.life <= 0) this.active = false;
+    }
+    draw(ctx) {
+        if(!this.active) return;
+        ctx.beginPath();
+        if (this.echo) ctx.moveTo(this.lx - (this.vx*2), this.ly - (this.vy*2)); else ctx.moveTo(this.lx, this.ly);
+        ctx.lineTo(this.x, this.y);
+        ctx.lineWidth = this.size * this.life;
+        let h = this.hue; if (this.prism) h += Math.random() * 60 - 30; if (State.isHyper) h += 180;
+        ctx.strokeStyle = `hsla(${h}, 90%, 60%, ${this.life})`; ctx.lineCap = 'round'; ctx.stroke();
+    }
+}
+
+class BlackHole {
+    constructor(w, h) {
+        this.x = Math.random() * (w - 100) + 50; this.y = Math.random() * (h - 100) + 50;
+        this.radius = 0; this.targetRadius = 35 + Math.random() * 25; this.angle = 0;
+    }
+    update() { if(this.radius < this.targetRadius) this.radius += 0.5; this.angle += 0.1; }
+    draw(ctx) {
+        const p = 1 + Math.sin(Date.now() * 0.005) * 0.1; const r = this.radius * p;
+        const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r + 15);
+        g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(20,0,0,0.8)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(this.x, this.y, r + 15, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(this.x, this.y, r, this.angle, this.angle + Math.PI); ctx.stroke();
+    }
+}
+
+const Game = {
+    canvas: document.getElementById('canvas'),
+    ctx: document.getElementById('canvas').getContext('2d'),
+    width: 0, height: 0, timerInterval: null,
+    
+    init() {
+        this.resize(); window.addEventListener('resize', () => this.resize());
+        const handleInput = (x, y) => { State.mouseX = x; State.mouseY = y; if(AudioEngine.ctx && AudioEngine.ctx.state === 'suspended') AudioEngine.ctx.resume(); };
+        window.addEventListener('mousemove', e => handleInput(e.clientX, e.clientY));
+        this.canvas.addEventListener('touchmove', e => { e.preventDefault(); handleInput(e.touches[0].clientX, e.touches[0].clientY); }, {passive: false});
+        for(let i=0; i<Config.maxParticles; i++) State.particles.push(new Particle());
+        requestAnimationFrame(() => this.loop());
+    },
+    resize() {
+        const dpr = window.devicePixelRatio || 1;
+        this.canvas.width = window.innerWidth * dpr; this.canvas.height = window.innerHeight * dpr;
+        this.width = window.innerWidth; this.height = window.innerHeight;
+        this.ctx.scale(dpr, dpr);
+    },
+    start(mode) {
+        State.mode = mode; State.playing = true;
+        State.blackHoles = []; State.isHyper = false; State.rushScore = 0; State.scoreOpacity = 0;
+        State.boss = new Boss(); document.getElementById('boss-warning').style.display = 'none';
+
+        if (mode === 'chill') {
+            State.level = Player.chillLevel; State.xp = Player.chillXp; State.xpNext = Player.chillXpNext;
+            document.getElementById('timer').style.display = 'none';
+            document.getElementById('rush-score-display').style.display = 'none';
+        } else {
+            State.level = 1; State.xp = 0; State.xpNext = 10; State.timeLeft = 60;
+            if (Player.upgrades.time) State.timeLeft += 10;
+            document.getElementById('timer').style.display = 'block';
+            document.getElementById('rush-score-display').style.display = 'block';
+            document.getElementById('rush-score-display').innerText = "0";
+            this.startTimer();
+        }
+
+        this.checkHyper();
+        document.getElementById('ui-layer').style.display = 'none';
+        document.getElementById('hud').style.display = 'block';
+        this.spawnTarget(); UI.updateHUD();
+    },
+    startTimer() {
+        if(this.timerInterval) clearInterval(this.timerInterval);
+        UI.updateTimer(State.timeLeft);
+        this.timerInterval = setInterval(() => {
+            if(!State.playing) return;
+            State.timeLeft--; UI.updateTimer(State.timeLeft);
+            if(State.timeLeft <= 0) this.gameOver('TIME UP');
+        }, 1000);
+    },
+    gameOver(reason) {
+        State.playing = false; clearInterval(this.timerInterval);
+        if (State.rushScore > Player.bestRushScore) Player.bestRushScore = State.rushScore;
+        Player.save();
+        document.getElementById('go-title').innerText = reason || "GAME OVER";
+        document.getElementById('end-score').innerText = State.rushScore;
+        document.getElementById('end-best').innerText = Player.bestRushScore;
+        document.getElementById('game-over-layer').style.display = 'flex';
+        document.getElementById('boss-warning').style.display = 'none';
+    },
+    quitGame() {
+        if (State.mode === 'rush') this.gameOver('GAVE UP');
+        else { Player.chillLevel = State.level; Player.chillXp = State.xp; Player.save(); this.returnToLobby(); }
+    },
+    returnToLobby() {
+        State.playing = false; clearInterval(this.timerInterval);
+        document.getElementById('game-over-layer').style.display = 'none';
+        document.getElementById('hud').style.display = 'none';
+        document.getElementById('ui-layer').style.display = 'flex';
+        UI.updateLobby();
+    },
+    spawnTarget() {
+        State.target = { x: Math.random() * (this.width-100)+50, y: Math.random() * (this.height-100)+50, hue: Math.random()*360 };
+    },
+    spawnSymmetry(x, y, hue, speed) {
+        let sc = Config.symmetryLevels[Math.min(State.level-1, 6)];
+        if (State.isHyper) sc += 2;
+        const dist = Math.hypot(x - this.width/2, y - this.height/2);
+        const baseA = Math.atan2(y - this.height/2, x - this.width/2);
+        for(let i=0; i<sc; i++) {
+            const a = baseA + (Math.PI*2/sc)*i;
+            const p = State.particles.find(p => !p.active);
+            if(p) p.spawn(this.width/2 + Math.cos(a)*dist, this.height/2 + Math.sin(a)*dist, hue+i*15, speed);
+        }
+    },
+    checkCollisions() {
+        if(!State.target) return;
+        
+        // Target
+        if (Math.hypot(State.mouseX - State.target.x, State.mouseY - State.target.y) < (this.width<600?55:45)) {
+            AudioEngine.trigger('collect');
+            State.globalHue = State.target.hue;
+            for(let i=0; i<20; i++) this.spawnSymmetry(State.target.x, State.target.y, State.target.hue, Math.random()*6+2);
+            State.xp++; 
+            const earn = 1 + Math.floor(State.level/2);
+            Player.currency += earn;
+            if(State.mode === 'rush') { State.rushScore += earn; State.lastScore=earn; State.scoreOpacity=1; State.scoreScale=0.8; document.getElementById('rush-score-display').innerText = State.rushScore; }
+            else { Player.chillLevel = State.level; Player.chillXp = State.xp; Player.save(); }
+            if(State.xp >= State.xpNext) this.levelUp();
+            this.spawnTarget(); UI.updateHUD();
+        }
+
+        // Holes
+        if(State.mode === 'rush') {
+            State.blackHoles.forEach((bh, i) => {
+                if(Math.hypot(State.mouseX - bh.x, State.mouseY - bh.y) < bh.radius) {
+                    if(Player.upgrades.shield) { Player.upgrades.shield = false; State.blackHoles.splice(i,1); AudioEngine.trigger('damage'); Player.save(); }
+                    else { State.timeLeft = Math.max(0, State.timeLeft - 0.5); UI.updateTimer(State.timeLeft); if(Math.random()>0.8) AudioEngine.trigger('damage'); }
+                }
+            });
+        }
+
+        // Boss
+        if(State.boss.active && State.boss.warningTime <= 0) {
+            const distBoss = Math.hypot(State.mouseX - State.boss.x, State.mouseY - State.boss.y);
+            if (distBoss < State.boss.size) {
+                AudioEngine.trigger('damage');
+                this.gameOver('TITAN CRUSHED');
+            }
+        }
+    },
+    levelUp() {
+        State.level++; State.xp = 0; State.xpNext = Math.floor(State.xpNext * 1.3) + 5;
+        this.checkHyper();
+        if(State.mode === 'rush') {
+            State.timeLeft += 5;
+            if(State.level >= 2) State.blackHoles.push(new BlackHole(this.width, this.height));
+        }
+    },
+    checkHyper() {
+        if(State.level >= 5) {
+            State.isHyper = true;
+            document.body.style.background = "linear-gradient(45deg, #1a0b2e, #000)";
+            if(!State.boss.active) State.boss.activate(this.width, this.height);
+        }
+    },
+    drawPhantomScore() {
+        if (State.scoreOpacity <= 0) return;
+        this.ctx.save(); this.ctx.globalAlpha = State.scoreOpacity * 0.4;
+        this.ctx.translate(this.width / 2, this.height / 2); this.ctx.scale(State.scoreScale, State.scoreScale);
+        this.ctx.font = "bold 150px Quicksand"; this.ctx.textAlign = "center"; this.ctx.textBaseline = "middle";
+        this.ctx.shadowBlur = 30; this.ctx.shadowColor = "rgba(0, 255, 255, 0.8)"; this.ctx.fillStyle = "#ffffff";
+        this.ctx.fillText(`+${State.lastScore}`, 0, 0); this.ctx.restore();
+        State.scoreOpacity -= 0.015; State.scoreScale += 0.005;
+    },
+    loop() {
+        requestAnimationFrame(() => this.loop());
+        this.ctx.globalCompositeOperation = 'source-over';
+        this.ctx.fillStyle = State.isHyper ? 'rgba(15, 0, 30, 0.25)' : 'rgba(2, 2, 5, 0.25)';
+        this.ctx.fillRect(0, 0, this.width, this.height);
+        
+        if(!State.playing) return;
+        
+        const dx = State.mouseX - (this.lastX||State.mouseX); const dy = State.mouseY - (this.lastY||State.mouseY);
+        const speed = Math.sqrt(dx*dx + dy*dy); this.lastX = State.mouseX; this.lastY = State.mouseY;
+        if(speed > 1) {
+            const c = Math.min(speed/3, 4);
+            for(let i=0; i<c; i++) this.spawnSymmetry(State.mouseX+(Math.random()-0.5)*15, State.mouseY+(Math.random()-0.5)*15, State.globalHue, speed*0.12);
+        }
+
+        this.drawPhantomScore();
+        this.ctx.globalCompositeOperation = 'lighter';
+        State.particles.forEach(p => { p.update(); p.draw(this.ctx); });
+        
+        if(State.target) {
+            this.ctx.globalCompositeOperation = 'source-over';
+            const p = 1 + Math.sin(Date.now() * 0.008) * 0.15;
+            const g = this.ctx.createRadialGradient(State.target.x, State.target.y, 0, State.target.x, State.target.y, 35 * p);
+            g.addColorStop(0, `hsla(${State.target.hue}, 100%, 75%, 1)`); g.addColorStop(1, `hsla(${State.target.hue}, 100%, 50%, 0)`);
+            this.ctx.fillStyle = g; this.ctx.beginPath(); this.ctx.arc(State.target.x, State.target.y, 35*p, 0, Math.PI*2); this.ctx.fill();
+        }
+
+        if(State.mode === 'rush') State.blackHoles.forEach(bh => { bh.update(); bh.draw(this.ctx); });
+        
+        // Boss Update & Draw
+        if(State.boss.active) {
+            State.boss.update(State.mouseX, State.mouseY);
+            State.boss.draw(this.ctx);
+        }
+
+        this.checkCollisions(); State.globalHue += 0.3;
+    }
+};
+
+const UI = {
+    updateLobby() { 
+        document.getElementById('lobby-currency').innerText = Player.currency; 
+        document.getElementById('lobby-chill-lvl').innerText = Player.chillLevel;
+        document.getElementById('lobby-rush-best').innerText = Player.bestRushScore;
+    },
+    updateHUD() {
+        document.getElementById('lvl-val').innerText = State.level;
+        document.getElementById('currency-val').innerText = Player.currency;
+        const pct = Math.min((State.xp / State.xpNext) * 100, 100);
+        document.getElementById('xp-bar').style.width = `${pct}%`;
+    },
+    updateTimer(val) {
+        const el = document.getElementById('timer'); el.innerText = Math.ceil(val);
+        if(val <= 10) el.classList.add('low'); else el.classList.remove('low');
+    },
+    toggleShop(show) {
+        document.getElementById('shop-layer').style.display = show ? 'flex' : 'none';
+        if(show) { document.getElementById('shop-currency').innerText = Player.currency; UI.updateShopItems(); } 
+        else { UI.updateLobby(); }
+    },
+    updateShopItems() {
+        const checkItem = (key) => {
+            const el = document.querySelector(`.shop-item[onclick="Shop.buy('${key}')"]`); if (!el) return;
+            el.className = 'shop-item';
+            if (Player.upgrades[key]) { el.classList.add('owned'); el.querySelector('.shop-price').innerText = "OWNED"; }
+            else if (Player.currency < Prices[key]) { el.classList.add('cant-afford'); }
+        };
+        ['brush', 'prism', 'echo', 'time', 'shield'].forEach(k => checkItem(k));
+    }
+};
+
+const Shop = {
+    buy(item) {
+        if(Player.upgrades[item]) return;
+        const cost = Prices[item];
+        if(Player.currency >= cost) {
+            Player.currency -= cost; Player.upgrades[item] = true; Player.save();
+            document.getElementById('shop-currency').innerText = Player.currency;
+            UI.updateShopItems(); AudioEngine.trigger('collect'); 
+        }
+    }
+};
+
+// Initial state: Show Login
+document.getElementById('ui-layer').style.display = 'none';
+Game.init();
+
+</script>
+</body>
+</html>
